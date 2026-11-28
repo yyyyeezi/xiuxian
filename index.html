@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d0b09">
+<title>我嘞个修仙</title>
+<style>
+  :root{
+    --ink:#0d0b09; --gold:#d4af37; --gold-dim:rgba(212,175,55,.32);
+    --text:#cfc6b8; --text-dim:#7d7568; --line:rgba(212,175,55,.16);
+    --jade:#7fb08a; --blood:#b8564a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:
+      radial-gradient(ellipse at 50% -10%, #1d1812 0%, #0d0b09 55%, #070605 100%);
+    color:var(--text);
+    font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+    display:flex;justify-content:center;
+    overflow:hidden;
+  }
+  #app{
+    width:100%;max-width:520px;height:100dvh;
+    display:flex;flex-direction:column;
+    padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 8px);
+  }
+  /* ---------- HUD ---------- */
+  #hud{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:rgba(255,255,255,.015);flex:0 0 auto}
+  .row1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  #realm{color:var(--gold);font-size:15px;letter-spacing:2px}
+  #who{color:var(--text-dim);font-size:12px}
+  #age{color:var(--text-dim);font-size:12px}
+  .bar{height:3px;background:rgba(255,255,255,.06);border-radius:2px;margin:7px 0 6px;overflow:hidden}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6b1f,var(--gold));transition:width .35s ease}
+  .stats{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12px;color:var(--text-dim)}
+  .stats b{color:#b9ad97;font-weight:400}
+  /* ---------- 日志 ---------- */
+  #log{
+    flex:1 1 auto;overflow-y:auto;margin:10px 0;padding:2px 2px 0;
+    font-size:14.5px;line-height:1.95;letter-spacing:.3px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  }
+  #log::-webkit-scrollbar{display:none}
+  #log p{margin:0 0 6px;opacity:0;animation:fade .5s ease forwards}
+  @keyframes fade{to{opacity:1}}
+  .sys{color:var(--text-dim);font-size:13px;border-left:2px solid var(--line);padding-left:8px}
+  .gain{color:var(--jade)}
+  .loss{color:var(--blood)}
+  .gold{color:var(--gold)}
+  .story{color:#ddd4c4}
+  .sep{color:var(--text-dim);text-align:center;font-size:12px;letter-spacing:6px;margin:10px 0}
+  /* ---------- 操作区 ---------- */
+  #actions{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{
+    font-family:inherit;font-size:14.5px;color:#e6dcc4;letter-spacing:1px;
+    background:rgba(212,175,55,.05);border:1px solid var(--gold-dim);
+    border-radius:6px;padding:11px 8px;min-height:44px;cursor:pointer;
+    transition:background .15s,transform .08s;position:relative;
+  }
+  button:active{transform:scale(.985);background:rgba(212,175,55,.13)}
+  button:disabled{opacity:.35}
+  button small{display:block;font-size:11px;color:var(--text-dim);letter-spacing:0;margin-top:2px}
+  button.wide{grid-column:1/-1}
+  button.omen{border-color:rgba(212,175,55,.75);background:rgba(212,175,55,.14);color:#f0e4c2;animation:pulse 2.2s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(212,175,55,0)}50%{box-shadow:0 0 14px 0 rgba(212,175,55,.22)}}
+  /* ---------- 开场 / 结局 ---------- */
+  .cover{
+    position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+    padding:32px;text-align:center;background:radial-gradient(ellipse at 50% 30%,#191410,#070605 70%);
+    z-index:10;overflow-y:auto;
+  }
+  .cover h1{font-size:30px;letter-spacing:10px;color:var(--gold);margin:0 0 6px;font-weight:400;text-indent:10px}
+  .cover .sub{color:var(--text-dim);font-size:12.5px;letter-spacing:4px;margin-bottom:26px}
+  .cover .verse{color:var(--text-dim);font-size:13px;line-height:2.1;margin-bottom:28px;max-width:340px}
+  input[type=text]{
+    font-family:inherit;font-size:16px;text-align:center;color:#e6dcc4;background:transparent;
+    border:0;border-bottom:1px solid var(--gold-dim);padding:8px 4px;width:200px;outline:none;letter-spacing:2px;
+  }
+  input::placeholder{color:#5d564b;letter-spacing:2px}
+  .cover button{width:200px;margin-top:22px}
+  .ending-title{font-size:22px;letter-spacing:6px;color:var(--gold);margin:0 0 18px}
+  .ending-text{color:var(--text);font-size:14px;line-height:2.1;max-width:340px;margin-bottom:10px}
+  .ending-stats{color:var(--text-dim);font-size:12.5px;line-height:1.9;margin:16px 0 24px}
+</style>
+</head>
+<body>
+<div id="app" hidden>
+  <header id="hud">
+    <div class="row1">
+      <span id="realm">凡人</span>
+      <span id="who">无名散人</span>
+      <span id="age">十六岁</span>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="stats">
+      <span>修为 <b id="xiu">0</b></span>
+      <span>悟性 <b id="wu">3</b></span>
+      <span>心性 <b id="xin">3</b></span>
+      <span>气运 <b id="qi">3</b></span>
+      <span>灵石 <b id="stone">0</b></span>
+      <span>丹药 <b id="dan">0</b></span>
+    </div>
+  </header>
+  <main id="log"></main>
+  <footer id="actions"></footer>
+</div>
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 数据 ================= */
+  // [名称, 寿元上限, 突破所需修为]
+  var REALMS = [
+    ['凡人', 90, 150],
+    ['炼气', 120, 400],
+    ['筑基', 150, 1000],
+    ['金丹', 185, 2400],
+    ['元婴', 225, 5600],
+    ['化神', 270, 12500],
+    ['炼虚', 320, 27000],
+    ['合体', 375, 56000],
+    ['大乘', 435, 110000],
+    ['渡劫', 500, 200000]
+  ];
+
+  var CALM = [
+    '你盘膝而坐，气沉丹田，一缕稀薄灵气自百会灌入。',
+    '夜半打坐，窗外竹影摇动，心中一片澄明。',
+    '吐纳之间，尘念渐息，只余一线微光在识海中明灭。',
+    '体内经脉隐隐作痛，你咬牙运转，痛楚过后竟是通泰。',
+    '山风穿堂，你心随气息起伏，浑然忘了时辰。',
+    '丹田之中那点灵光又凝实了几分，虽微末，却是自己的。',
+    '你听着自己的心跳，一下，一下，慢得像山中的钟。',
+    '灵气自四方来，绕身三匝，终于钻进那一线经脉里。'
+  ];
+
+  var WAR = [
+    '真元鼓荡，你以自身为炉，炼这一身凡骨。',
+    '闭关五载，洞府石壁上被你的气息磨出一圈浅痕。',
+    '不吃不睡，只与心中那道影子对峙，五日如五年。',
+    '灵气如潮，把你一次次拍散，又一次次重新捏合。'
+  ];
+
+  /* ================= 事件 ================= */
+  // run 返回叙述文本；p 为玩家状态
+  function rnd(a, b){ return a + Math.random() * (b - a); }
+  function chance(p){ return Math.random() < p; }
+  function pct(x){ return Math.max(1, Math.round(x)); }
+
+  var EVENTS = [
+    { text:'山雨初歇，你在断崖下发现一处被藤蔓半掩的古洞，洞口灵气如水，隐有符文流转。',
+      choices:[
+        { t:'深入探查', run:function(p){
+            if(chance(.55)){ p.wu += 1; gainXiu(p, .18); return '洞中空无一人，只余半篇残卷刻在石壁。你读之如饮醇酒，<span class="gain">悟性 +1</span>，修为小进。'; }
+            p.qi = Math.max(1, p.qi - 1); p.age += 2;
+            return '石室骤闭，你被禁制反噬，撞得气血翻涌。<span class="loss">气运 -1，折损两年寿元</span>。';
+        }},
+        { t:'布阵试探', run:function(p){
+            p.stone += 24; p.xin += 1;
+            return '你在洞口布下小阵，三日后来看，阵中困了几只吸足灵气的玉蜂。你取蜜卖与坊市，<span class="gain">得灵石 24</span>，心性亦沉了几分。';
+        }},
+        { t:'转身离去', run:function(p){ p.xin += 1; return '你在洞口站了片刻，终究转身。机缘面前能止步，<span class="gain">心性 +1</span>。'; }}
+      ]},
+
+    { text:'坊市喧嚣，一名面黄散修蹲在墙角，摊上一只木匣：「聚气丹，三十灵石，不还价。」',
+      choices:[
+        { t:'买下', run:function(p){
+            if(p.stone < 30) return '你摸遍全身，连一块下品灵石都凑不出。摊主嗤笑一声，收起了匣子。';
+            p.stone -= 30; p.dan += 1; return '你付了三十灵石。丹丸入手温润，<span class="gain">丹药 +1</span>。';
+        }},
+        { t:'讨价还价', run:function(p){
+            if(p.stone < 15) return '你连十五灵石都没有，摊主懒得理你。';
+            if(chance(.5)){ p.stone -= 15; p.dan += 1; return '你磨了半炷香，摊主骂骂咧咧，十五灵石成交。<span class="gain">丹药 +1</span>。'; }
+            p.xin += 1; return '摊主一句「爱买不买」，你反倒笑了。为一点小利与人争得面红耳赤，不值。<span class="gain">心性 +1</span>。';
+        }},
+        { t:'看看就走', run:function(p){ gainXiu(p, .05); return '你多看了那丹丸两眼，竟从中看出些许丹纹门道。<span class="gain">修为微进</span>。'; }}
+      ]},
+
+    { text:'林间腥风扑面，一头独角巨蟒盘踞道旁，鳞甲泛起铁色，吐信嘶嘶。',
+      choices:[
+        { t:'拔剑斩之', run:function(p){
+            if(Math.random() < .3 + p.qi * .04){ p.stone += 45; gainXiu(p, .15); return '剑光如雪，蟒头应声而落。你取自它的独角与内丹，<span class="gain">得灵石 45，修为小进</span>。'; }
+            p.age += 3; return '蟒尾一击把你扫出三丈，肋骨断了三根。<span class="loss">折损三年寿元</span>。';
+        }},
+        { t:'绕道而行', run:function(p){ p.qi += 1; return '你退了三步，绕行半个山头。避祸亦是福气，<span class="gain">气运 +1</span>。'; }},
+        { t:'以符箓驱之', run:function(p){
+            if(p.stone < 12) return '你摸出符纸，却发现催动的灵石早已用尽，只得讪讪退开。';
+            p.stone -= 12; return '符火炸开，巨蟒受惊遁入深林。你拍拍衣袖，<span class="loss">耗灵石 12</span>。';
+        }}
+      ]},
+
+    { text:'溪畔石上，一位老者独坐对弈，棋盘上黑白纠缠，竟透出一股杀伐之气。',
+      choices:[
+        { t:'观棋不语', run:function(p){ p.wu += 1; gainXiu(p, .1); return '你看了一个时辰，忽然明白那弃子之处才是生机。<span class="gain">悟性 +1</span>。'; }},
+        { t:'出言指点', run:function(p){
+            if(chance(.5)){ p.wu += 1; p.qi += 1; return '老者抚须大笑：「后生可畏。」随手抛来一枚玉子，<span class="gain">悟性 +1，气运 +1</span>。'; }
+            p.xin += 1; return '老者头也不抬：「你只看见三步，我下的是十步。」你面上一红，默然退开，<span class="gain">心性 +1</span>。';
+        }},
+        { t:'躬身请教', run:function(p){ p.wu += 1; return '老者只说一句：「棋盘是死的，气是活的。」你咀嚼良久，<span class="gain">悟性 +1</span>。'; }}
+      ]},
+
+    { text:'暴雨如注，你避入一座荒废的山神庙。庙中残烛未灭，似有人先来。',
+      choices:[
+        { t:'打坐一夜', run:function(p){ gainXiu(p, .12); p.xin += 1; return '雨声替你掩了杂念，一夜如弹指。<span class="gain">修为小进，心性 +1</span>。'; }},
+        { t:'与同避雨之人攀谈', run:function(p){
+            if(chance(.6)){ p.qi += 1; p.xin += 1; return '那是个游方女修。她说了许多见闻，临别赠你一句「莫信天上掉的金丹」。<span class="gain">气运 +1，心性 +1</span>。'; }
+            return '那人只是摇头不答，你也不再追问。庙外风声鹤唳，两人各怀心事坐到天明。';
+        }},
+        { t:'冒雨赶路', run:function(p){ p.age += 1; gainXiu(p, .06); return '你披蓑而出，泥泞里走了整夜。<span class="loss">折损一年寿元</span>，倒也磨了几分筋骨。'; }}
+      ]},
+
+    { text:'一场散修拍卖会，台上正叫卖一瓶「凝神丹」，起价六十灵石。',
+      choices:[
+        { t:'举牌竞拍', run:function(p){
+            if(p.stone < 60) return '你举了一半的手，又放了下来——囊中实在羞涩。';
+            p.stone -= 60; p.dan += 2; return '无人再加。你抱回玉瓶，<span class="gain">丹药 +2</span>。';
+        }},
+        { t:'只看不买', run:function(p){ p.wu += 1; return '你在台下看那丹药品相，看那众人神情，忽然觉得拍卖场也是一部道书。<span class="gain">悟性 +1</span>。'; }},
+        { t:'卖些灵草', run:function(p){ p.stone += 26; return '你把行囊里攒下的几株灵草交给执事，<span class="gain">得灵石 26</span>。'; }}
+      ]},
+
+    { text:'荒村无灯，唯有一口枯井泛着寒气。村民说，井下有东西，夜夜啼哭。',
+      choices:[
+        { t:'下井超度', run:function(p){ p.xin += 2; p.qi += 1; return '井底是一具抱着婴孩的白骨。你诵了一夜往生咒，天明时井水泛清。<span class="gain">心性 +2，气运 +1</span>。'; }},
+        { t:'布阵镇之', run:function(p){ p.stone += 18; return '你以三张符纸镇住井口，村民凑了些灵石答谢，<span class="gain">得灵石 18</span>。'; }},
+        { t:'连夜离开', run:function(p){ p.qi = Math.max(1, p.qi - 1); return '你走出村口，身后的哭声跟了半里地才散。<span class="loss">气运 -1</span>。'; }}
+      ]},
+
+    { text:'溪滩上躺着一枚覆满青苔的玉简，触手冰凉，隐约有神识波动。',
+      choices:[
+        { t:'凝神参悟', run:function(p){
+            if(chance(.6)){ p.wu += 2; gainXiu(p, .15); return '玉简里是一段残破的观想图。你依图运转，识海骤亮，<span class="gain">悟性 +2，修为小进</span>。'; }
+            p.xiu = Math.floor(p.xiu * .8); p.age += 2;
+            return '图中有诡异符纹，你只看了两眼便觉神魂刺痛，一股戾气直冲泥丸宫。<span class="loss">修为倒退，折损两年</span>。';
+        }},
+        { t:'收起变卖', run:function(p){ p.stone += 48; return '你把它卖给坊市收货的商人，<span class="gain">得灵石 48</span>。'; }},
+        { t:'埋回原处', run:function(p){ p.qi += 1; p.xin += 1; return '你把它埋回溪滩，覆上青苔。有主之物，不取也罢。<span class="gain">气运 +1，心性 +1</span>。'; }}
+      ]},
+
+    { text:'绝壁石缝中长着一株血色灵芝，崖高百丈，云在脚下。',
+      choices:[
+        { t:'攀崖采摘', run:function(p){
+            if(chance(.6)){ p.dan += 2; return '你手脚并用，指甲抠进石缝，终于把它摘下。<span class="gain">丹药 +2</span>。'; }
+            p.age += 4; return '中途一块石头松了，你摔在崖下，浑身骨头像散了架。<span class="loss">折损四年寿元</span>。';
+        }},
+        { t:'寻路而上', run:function(p){ p.age += 1; p.xin += 1; return '你花了整日绕上山脊，灵芝已被飞鸟啄去一半。你倒不恼，<span class="gain">心性 +1</span>。'; }},
+        { t:'望崖而去', run:function(p){ p.qi += 1; return '你看了看那株灵芝，转身走了。贪念一起，道心就浊了，<span class="gain">气运 +1</span>。'; }}
+      ]},
+
+    { text:'山下凡国起了兵灾，败兵沿途劫掠，一个妇人抱着孩子在道旁哭。',
+      choices:[
+        { t:'出手相救', run:function(p){ p.qi += 2; p.xin += 1; return '你抬手挡下乱刀，救下母子。妇人叩头，你已走远。<span class="gain">气运 +2，心性 +1</span>。'; }},
+        { t:'施法止戈', run:function(p){ gainXiu(p, .12); p.qi += 1; return '你以一道清光震散乱兵兵器，两军竟各自退去。凡人眼中，你已是仙人。<span class="gain">修为小进，气运 +1</span>。'; }},
+        { t:'视而不见', run:function(p){ p.xin = Math.max(1, p.xin - 1); return '你从哭声旁走过，一步未停。走远了，那哭声还在耳边。<span class="loss">心性 -1</span>。'; }}
+      ]},
+
+    { text:'山门外，几个同门围坐论道，争的是「有为之法能否证无为之道」。',
+      choices:[
+        { t:'各抒己见', run:function(p){ p.wu += 1; return '你说了半炷香，也听了半炷香，越说越觉得自己的话站不住。<span class="gain">悟性 +1</span>。'; }},
+        { t:'虚心请教', run:function(p){ p.wu += 1; gainXiu(p, .08); return '大师兄讲了一段自己走火入魔的旧事，你听得后背发凉。<span class="gain">悟性 +1</span>。'; }},
+        { t:'拂袖而去', run:function(p){ p.xin += 1; return '你起身走了。道理是别人的，路是自己的，<span class="gain">心性 +1</span>。'; }}
+      ]},
+
+    { text:'夜半雷云压境，九道紫电在天际游走，洞府外的避雷石都裂了。',
+      choices:[
+        { t:'借雷淬体', run:function(p){
+            if(chance(.45)){ gainXiu(p, .5); return '你冲出洞府，硬接一道雷光。皮开肉绽之际，一股精纯阳雷灌入丹田。<span class="gain">修为大进</span>。'; }
+            p.age += 6; return '雷光缠身，你惨叫着滚落山崖，半边身子焦黑。<span class="loss">折损六年寿元</span>。';
+        }},
+        { t:'闭门静守', run:function(p){ gainXiu(p, .1); p.xin += 1; return '你守着洞府坐到天明，雷声在头顶滚了一夜。心不乱，便是修行。<span class="gain">修为小进</span>。'; }}
+      ]},
+
+    { text:'小镇酒肆，一个醉汉拍着桌子说他知道某位前人洞府的入口。',
+      choices:[
+        { t:'请他喝酒', run:function(p){
+            if(p.stone < 10) return '你摸不出十块灵石，只得作罢。';
+            p.stone -= 10; p.qi += 1;
+            return '三坛烧酒下肚，醉汉画了张歪歪扭扭的图。<span class="gain">气运 +1</span>——那图是真是假，只有天知道了。';
+        }},
+        { t:'听其吹嘘', run:function(p){ p.xin += 1; return '你听了一夜，听出他不过是骗酒喝。可他讲的那些山精水怪，倒也有趣，<span class="gain">心性 +1</span>。'; }},
+        { t:'独饮自斟', run:function(p){ gainXiu(p, .1); return '你只要了一壶浊酒，就着月光慢慢喝。酒气入腹，气息反倒沉了，<span class="gain">修为小进</span>。'; }}
+      ]},
+
+    { text:'深山迷途，雾气浓得化不开，转了三圈又回到同一棵老松前。',
+      choices:[
+        { t:'以神识探路', run:function(p){ gainXiu(p, .1); p.wu += 1; return '你把神识铺开，雾气下原来是一条歪斜的兽道。<span class="gain">修为小进，悟性 +1</span>。'; }},
+        { t:'静待天明', run:function(p){ p.xin += 1; p.age += 1; return '你靠树坐下，索性不想走了。天光破雾时，路自己显出来，<span class="gain">心性 +1</span>。'; }},
+        { t:'凭感觉乱走', run:function(p){
+            if(chance(.5)){ p.stone += 20; return '你信步而行，竟走到一处野市，顺手卖了些山货，<span class="gain">得灵石 20</span>。'; }
+            p.age += 2; return '你在雾里耗了两天两夜，出来时人已脱形，<span class="loss">折损两年寿元</span>。';
+        }}
+      ]},
+
+    { text:'两个蒙面修士拦在道中，一人笑：「道友留步，借些灵石花销。」',
+      choices:[
+        { t:'交出灵石', run:function(p){
+            var lose = Math.min(p.stone, 30); p.stone -= lose;
+            return '你放下 ' + lose + ' 块灵石，两人抱拳「识相」，转身没入林中。<span class="loss">灵石 -' + lose + '</span>。';
+        }},
+        { t:'力战', run:function(p){
+            if(Math.random() < .35 + p.qi * .03){ p.stone += 35; gainXiu(p, .12); return '你一剑劈开左边那人的护体灵光。两人见势不妙，丢下储物袋就逃。<span class="gain">灵石 +35，修为小进</span>。'; }
+            var l = Math.min(p.stone, 40); p.stone -= l; p.age += 2;
+            return '你被两面包夹，护体真气碎了又聚。两人搜走你 ' + l + ' 块灵石，还踹了你两脚，<span class="loss">折损两年寿元</span>。';
+        }},
+        { t:'遁走', run:function(p){ p.qi += 1; return '你脚下一错，身形缩进树影。追了半里，两人骂骂咧咧回去了，<span class="gain">气运 +1</span>。'; }}
+      ]},
+
+    { text:'道旁一具枯骨，手中还攥着半块残碑，碑上刻着四个字：莫要回头。',
+      choices:[
+        { t:'就地掩埋', run:function(p){ p.xin += 1; p.qi += 1; return '你掘了坑，把枯骨与残碑一并埋下。风过林梢，像是有人叹了一声，<span class="gain">心性 +1，气运 +1</span>。'; }},
+        { t:'取走残碑', run:function(p){
+            if(chance(.5)){ p.wu += 1; return '碑上刻的是一段残缺心法。你读之，竟与前学隐隐相合，<span class="gain">悟性 +1</span>。'; }
+            p.age += 3; return '碑上骤然涌出一股阴寒神识，直刺眉心。<span class="loss">折损三年寿元</span>。';
+        }},
+        { t:'绕行不视', run:function(p){ return '你目不斜视地走过。有些东西，不看就是不看。'; }}
+      ]}
+  ];
+
+  /* ================= 状态 ================= */
+  var S = null;
+  var pending = null;   // 当前待选事件
+  var el = {};
+
+  function newState(name){
+    return { name:name || '无名散人', age:16, realm:0, xiu:0, wu:3, xin:3, qi:3, stone:0, dan:0, over:null };
+  }
+
+  function need(){ return REALMS[S.realm][2]; }
+  // 一年打坐大约能补多少修为：刻意卡在「寿元刚够」的节奏上
+  function perYear(){ return need() / 24; }
+  function life(){ return REALMS[S.realm][1]; }
+  function wuFactor(){ return 1 + S.wu * 0.06; }
+
+  // ratio：当前境界所需修为的比例
+  function gainXiu(p, ratio){
+    p.xiu += Math.max(1, Math.round(need() * ratio));
+  }
+
+  /* ================= 渲染 ================= */
+  function say(html, cls){
+    var p = document.createElement('p');
+    if(cls) p.className = cls;
+    p.innerHTML = html;
+    el.log.appendChild(p);
+    el.log.scrollTop = el.log.scrollHeight;
+  }
+
+  function render(){
+    var rn = REALMS[S.realm][0];
+    el.realm.textContent = (S.realm === 0 || S.realm === 9) ? rn : rn + '期';
+    el.who.textContent = S.name;
+    el.age.textContent = S.age + ' 岁 / ' + life();
+    el.xiu.textContent = Math.floor(S.xiu) + ' / ' + need();
+    el.wu.textContent = S.wu;
+    el.xin.textContent = S.xin;
+    el.qi.textContent = S.qi;
+    el.stone.textContent = S.stone;
+    el.dan.textContent = S.dan;
+    el.bar.style.width = Math.min(100, (S.xiu / need()) * 100) + '%';
+
+    el.actions.innerHTML = '';
+    if(S.over){ showEnding(); return; }
+
+    if(pending){ renderChoices(); return; }
+
+    var full = S.xiu >= need();
+    var acts = [
+      { t:'打坐吐纳', s:'一年', fn:actMeditate },
+      { t:'闭关苦修', s:'五年', fn:actSeclude },
+      { t:'入山采药', s:'一年', fn:actHerb },
+      { t:'开炉炼丹', s:'一年 · 20灵石', fn:actAlchemy },
+      { t:'下山游历', s:'一年', fn:actTravel },
+      { t:'参悟道法', s:'一年', fn:actStudy }
+    ];
+    acts.forEach(function(a){
+      el.actions.appendChild(button(a.t, a.s, a.fn));
+    });
+    if(full){
+      var b = button(S.realm === 9 ? '渡 劫' : '冲 关 突 破', S.realm === 9 ? '九死一生' : '成败在此一举', doBreak);
+      b.className = 'wide omen';
+      el.actions.appendChild(b);
+    }
+    if(!full){
+      var tip = document.createElement('div');
+      tip.className = 'wide';
+      el.actions.appendChild(tip);
+      tip.style.cssText = 'grid-column:1/-1;text-align:center;color:var(--text-dim);font-size:12px;padding:4px 0 0';
+      tip.textContent = '修为圆满，方可冲关。';
+    }
+  }
+
+  function button(t, s, fn){
+    var b = document.createElement('button');
+    b.innerHTML = t + (s ? '<small>' + s + '</small>' : '');
+    b.addEventListener('click', function(){
+      if(S.over || pending) return;
+      fn();
+      render();
+    });
+    return b;
+  }
+
+  function renderChoices(){
+    el.actions.innerHTML = '';
+    pending.choices.forEach(function(c){
+      var b = document.createElement('button');
+      b.className = 'wide';
+      b.textContent = c.t;
+      b.addEventListener('click', function(){
+        var text = c.run(S);
+        pending = null;
+        say(text);
+        clamp();
+        checkDeath();
+        render();
+      });
+      el.actions.appendChild(b);
+    });
+  }
+
+  function clamp(){
+    S.wu = Math.max(1, Math.min(99, S.wu));
+    S.xin = Math.max(1, Math.min(99, S.xin));
+    S.qi = Math.max(1, Math.min(99, S.qi));
+    S.stone = Math.max(0, S.stone);
+    S.dan = Math.max(0, S.dan);
+    S.xiu = Math.max(0, Math.min(need() * 1.02, S.xiu));
+  }
+
+  /* ================= 行动 ================= */
+  function tick(years){
+    S.age += years;
+    if(S.age >= life()){
+      die('寿元耗尽');
+      return false;
+    }
+    return true;
+  }
+
+  function actMeditate(){
+    if(!tick(1)) return;
+    var g = perYear() * wuFactor() * rnd(.9, 1.12);
+    S.xiu += g;
+    say(CALM[Math.floor(Math.random() * CALM.length)] + ' <span class="gain">修为 +' + Math.round(g) + '</span>');
+    if(chance(.06)){
+      S.wu += 1;
+      say('恍惚之间，你似抓住了一线天机。<span class="gold">悟性 +1</span>');
+    }
+    if(chance(.05)){
+      S.xin += 1;
+      say('杂念如尘，落定。你忽然不急了。<span class="gold">心性 +1</span>');
+    }
+    clamp();
+  }
+
+  function actSeclude(){
+    if(!tick(5)) return;
+    say(WAR[Math.floor(Math.random() * WAR.length)]);
+    var g = perYear() * 5 * wuFactor() * 1.18 * rnd(.92, 1.1);
+    S.xiu += g;
+    say('<span class="gain">修为 +' + Math.round(g) + '</span>');
+    if(chance(.14)){
+      S.xiu = Math.floor(S.xiu * .78);
+      S.age += 2;
+      S.xin += 1;
+      say('气息陡逆，一股邪火自尾闾直冲百会——走火入魔！你咬破舌尖强行压下，<span class="loss">修为倒退，折损两年，心性 +1</span>。');
+      if(S.age >= life()){ die('走火入魔'); return; }
+    }
+    clamp();
+  }
+
+  function actHerb(){
+    if(!tick(1)) return;
+    var s = Math.round(rnd(6, 18));
+    S.stone += s;
+    say('你在后山转了一日，采得几味寻常灵草，卖与药庐，<span class="gain">得灵石 ' + s + '</span>。');
+    if(chance(.25)){
+      S.dan += 1;
+      say('石缝里还藏着一株三叶芝，你顺手炼成了丹，<span class="gain">丹药 +1</span>。');
+    }
+    clamp();
+  }
+
+  function actAlchemy(){
+    if(S.stone < 20){ say('你翻遍储物袋，凑不齐一炉丹的辅料。<span class="loss">灵石不足 20</span>。'); return; }
+    if(!tick(1)) return;
+    S.stone -= 20;
+    if(chance(.72)){
+      S.dan += 1;
+      say('丹炉轰鸣，一炉清光冲开炉盖，三枚圆润丹丸落进玉瓶。<span class="gain">丹药 +1</span>');
+    } else {
+      say('火候差了一线，炉中丹丸炸成焦炭，只余满室苦味。<span class="loss">灵石 -20</span>');
+    }
+    clamp();
+  }
+
+  function actTravel(){
+    if(!tick(1)) return;
+    if(chance(.62)){
+      pending = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+      say('—— 你踏入红尘 ——', 'sep');
+      say(pending.text, 'story');
+      render();
+      return;
+    }
+    var g = perYear() * rnd(.25, .5);
+    S.xiu += g;
+    say('一路山水，倒也清静。夜宿破庙时打坐半宿，<span class="gain">修为 +' + Math.round(g) + '</span>。');
+    clamp();
+  }
+
+  function actStudy(){
+    if(!tick(1)) return;
+    var before = S.wu;
+    if(chance(Math.max(.25, .75 - S.wu * .04))){
+      S.wu += 1;
+      say('你翻检旧书，于一句「心死神活」处豁然贯通，<span class="gold">悟性 +1</span>。');
+    } else {
+      say('字句还是那些字句，道理还是那些道理，只是今日不进。');
+    }
+    var g = perYear() * .35;
+    S.xiu += g;
+    if(S.wu === before) say('<span class="gain">修为 +' + Math.round(g) + '</span>');
+    clamp();
+  }
+
+  function doBreak(){
+    if(S.xiu < need()) return;
+    if(S.realm === 9){ doTribulation(); return; }
+
+    var used = Math.min(3, S.dan);
+    var rate = .40 + S.wu * .015 + S.xin * .012 + used * .11 - S.realm * .015;
+    rate = Math.max(.08, Math.min(.96, rate));
+    if(used > 0){ S.dan -= used; say('你取 ' + used + ' 枚丹药服下，药力化作一股暖流托住丹田。'); }
+    say('你盘坐于灵脉之上，周天运转，引动天地灵气冲关……');
+
+    if(Math.random() < rate){
+      S.realm += 1;
+      S.xiu = 0;
+      S.xin += 1;
+      say('<span class="gold">轰——</span> 体内仿佛有什么碎了，又有什么立了起来。');
+      say('<span class="gold">你已踏入「' + REALMS[S.realm][0] + '」，寿元上限提至 ' + life() + ' 岁。</span>');
+    } else {
+      S.xiu = 0;
+      S.age += 6;
+      S.wu += 1;
+      say('灵气反冲，经脉寸断。你喷出一口血，一身修为散了大半，瘫在石上动弹不得。<span class="loss">修为尽散，折损六年，悟性 +1</span>。');
+      if(S.age >= life()){ die('冲关失败，气血枯竭'); return; }
+    }
+    clamp();
+  }
+
+  function doTribulation(){
+    var rate = .22 + S.wu * .01 + S.xin * .01 + S.qi * .006;
+    rate = Math.max(.05, Math.min(.9, rate));
+    say('九霄雷动，天劫降下。你踏空而起，衣袍猎猎。');
+    if(Math.random() < rate){
+      S.over = { kind:'ascend' };
+      return;
+    }
+    S.age += 3;
+    if(S.age >= life()){ die('天劫之下，形神俱灭'); return; }
+    die('天劫之下，形神俱灭');
+    say('第一道天雷便劈碎了你的护体灵光。雷光过处，肉身与神魂一同化作飞灰。');
+    clamp();
+  }
+
+  function checkDeath(){
+    if(!S.over && S.age >= life()) die('寿元耗尽');
+  }
+
+  function die(reason){
+    if(S.over) return;
+    S.over = { kind:'die', reason:reason };
+  }
+
+  /* ================= 结局 ================= */
+  var EPITAPH = [
+    '你终究只是个凡人。山中一场风雨，便抹平了你来过的痕迹。',
+    '你踏进了修行的门，却在门槛上站了一辈子。',
+    '筑基已成，凡骨初换。可惜大道无情，不问来路。',
+    '金丹一颗，照见半生。你走时，洞府外的桃树正开。',
+    '元婴出窍，你已看过云海。此生不算白来。',
+    '化神之境，一念千里。你最后望了一眼人间的灯火。',
+    '炼虚合道，天地为你静了一瞬。',
+    '合体大成，你几乎触到了那道门。',
+    '大乘圆满，只差一步。这一步，你终究没迈过去。',
+    '渡劫未成，雷火焚身。你笑着散了，像一场大梦。'
+  ];
+
+  function showEnding(){
+    if(S.over.shown) return;
+    S.over.shown = true;
+    var wrap = document.createElement('div');
+    wrap.className = 'cover';
+    var asc = S.over.kind === 'ascend';
+    var title = asc ? '飞 升' : '坐 化';
+    var text = asc
+      ? '雷云散尽，天门开了一线。你回头看了看这座山，看了看自己走了' + S.age + '年的那条路，一步踏入光里。<br><br>从此人间少了一个' + S.name + '，天上多了一颗不知名的星。'
+      : EPITAPH[S.realm];
+    var extra = asc ? '' : '<br><br><span style="color:var(--text-dim)">' + (S.over.reason || '') + '</span>';
+    wrap.innerHTML =
+      '<h2 class="ending-title">' + title + '</h2>' +
+      '<div class="ending-text">' + text + extra + '</div>' +
+      '<div class="ending-stats">' +
+        S.name + ' · 享年 ' + S.age + ' 岁<br>' +
+        '止步于 <span style="color:var(--gold)">' + REALMS[S.realm][0] + '</span>　悟性 ' + S.wu + '　心性 ' + S.xin + '　气运 ' + S.qi +
+      '</div>' +
+      '<button style="width:220px" id="again">再 入 轮 回</button>';
+    document.body.appendChild(wrap);
+    wrap.querySelector('#again').addEventListener('click', function(){
+      wrap.remove();
+      localStorage.removeItem('xiuxian-save-v1');
+      showCover();
+    });
+  }
+
+  /* ================= 存档 ================= */
+  function save(){
+    if(!S) return;
+    try { localStorage.setItem('xiuxian-save-v1', JSON.stringify({ S:S, pending:pending })); } catch(e){}
+  }
+  function load(){
+    try {
+      var raw = localStorage.getItem('xiuxian-save-v1');
+      if(!raw) return null;
+      var d = JSON.parse(raw);
+      if(!d || !d.S) return null;
+      return d;
+    } catch(e){ return null; }
+  }
+
+  /* ================= 开场 ================= */
+  function showCover(){
+    var wrap = document.createElement('div');
+    wrap.className = 'cover';
+    wrap.innerHTML =
+      '<h1>我嘞个修仙</h1>' +
+      '<div class="sub">一 个 人 的 长 生</div>' +
+      '<div class="verse">' +
+        '你生在灵气稀薄的末法之地。<br>' +
+        '十六岁那年，你在后山捡到一本无名的册子。<br>' +
+        '从此，年月成了可以数算的东西。' +
+      '</div>' +
+      '<input id="nm" type="text" maxlength="8" placeholder="道号（可留白）">' +
+      '<button id="go">入 山</button>';
+    document.body.appendChild(wrap);
+
+    var saved = load();
+    if(saved && !saved.S.over){
+      var cont = document.createElement('button');
+      cont.textContent = '续 前 缘（' + saved.S.name + ' · ' + REALMS[saved.S.realm][0] + '）';
+      cont.style.width = '220px';
+      wrap.appendChild(cont);
+      cont.addEventListener('click', function(){
+        wrap.remove();
+        S = saved.S; pending = saved.pending || null;
+        boot();
+      });
+    }
+
+    wrap.querySelector('#go').addEventListener('click', function(){
+      var nm = (wrap.querySelector('#nm').value || '').trim().slice(0, 8);
+      wrap.remove();
+      S = newState(nm);
+      pending = null;
+      boot();
+      say('—— 十六岁，入山 ——', 'sep');
+      say('你在后山捡到一本无名册子，封皮上只有两个字：<span class="gold">吐纳</span>。');
+      say('你照着上面呼吸，一夜未睡。天亮时，你觉得胸口那口气，好像热了一点。');
+      save();
+    });
+    setTimeout(function(){ var i = wrap.querySelector('#nm'); if(i) i.focus(); }, 300);
+  }
+
+  function boot(){
+    el = {
+      realm: document.getElementById('realm'),
+      who: document.getElementById('who'),
+      age: document.getElementById('age'),
+      xiu: document.getElementById('xiu'),
+      wu: document.getElementById('wu'),
+      xin: document.getElementById('xin'),
+      qi: document.getElementById('qi'),
+      stone: document.getElementById('stone'),
+      dan: document.getElementById('dan'),
+      bar: document.getElementById('bar'),
+      log: document.getElementById('log'),
+      actions: document.getElementById('actions')
+    };
+    document.getElementById('app').hidden = false;
+    render();
+    say('—— 年 ' + S.age + '，' + REALMS[S.realm][0] + ' ——', 'sep');
+  }
+
+  // 每次操作后自动存档（轻量：监听点击）
+  document.addEventListener('click', function(){ setTimeout(save, 0); }, true);
+
+  showCover();
+})();
+</script>
+</body>
+</html>
